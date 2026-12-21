@@ -1,3 +1,4 @@
 __pycache__/
 seen_domains.json*
+state/
 bot.log

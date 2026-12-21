@@ -15,7 +15,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
 
@@ -26,26 +26,43 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Przywróć listę znanych domen
+      - name: Przywróć stan
+        id: state
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      # jednorazowa migracja ze starej wersji (seen_domains.json w katalogu głównym)
+      - name: Przywróć stary stan
+        if: steps.state.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v4
         with:
           path: seen_domains.json
           key: seen-${{ github.run_id }}
           restore-keys: seen-
 
+      - name: Migracja
+        run: |
+          mkdir -p state
+          if [ -f seen_domains.json ] && [ ! -f state/seen_domains.json ]; then mv seen_domains.json state/; fi
+
       - name: Uruchom bota
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DAHL_API_KEY: ${{ secrets.DAHL_API_KEY }}
+          DAHL_MODEL: ${{ vars.DAHL_MODEL }}
+          RUN_TOTAL: "480"
         run: python bot.py --once
 
-      - name: Zapisz listę znanych domen
-        if: always() && hashFiles('seen_domains.json') != ''
+      - name: Zapisz stan
+        if: always() && hashFiles('state/seen_domains.json') != ''
         uses: actions/cache/save@v4
         with:
-          path: seen_domains.json
-          key: seen-${{ github.run_id }}
+          path: state
+          key: state-${{ github.run_id }}
 
       # GitHub wyłącza harmonogram po 60 dniach bez aktywności w repo – pusty commit co ~50 dni
       - name: Keepalive
