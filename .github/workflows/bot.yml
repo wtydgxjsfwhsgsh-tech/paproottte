@@ -1,0 +1,59 @@
+name: CERT Hole bot
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cert-hole-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Przywróć listę znanych domen
+        uses: actions/cache/restore@v4
+        with:
+          path: seen_domains.json
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+
+      - name: Uruchom bota
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DAHL_API_KEY: ${{ secrets.DAHL_API_KEY }}
+        run: python bot.py --once
+
+      - name: Zapisz listę znanych domen
+        if: always() && hashFiles('seen_domains.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: seen_domains.json
+          key: seen-${{ github.run_id }}
+
+      # GitHub wyłącza harmonogram po 60 dniach bez aktywności w repo – pusty commit co ~50 dni
+      - name: Keepalive
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $((50*86400)) ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "keepalive"
+            git push
+          fi
