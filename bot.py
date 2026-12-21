@@ -346,10 +346,6 @@ def esc(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def defang(d):
-    return d.replace(".", "[.]")
-
-
 def report_btn(domain, label="🔎 Pełny raport"):
     return [{"text": label, "callback_data": "r:" + h(domain)}]
 
@@ -375,7 +371,7 @@ def handle_new(domain):
         log.warning("LLM błąd dla %s: %s", domain, e)
         kat, opis, marka = "inne", f"(brak oceny LLM: {str(e)[:100]})", ""
     remember(domain, kat, opis, marka)
-    lines = [f"{ICON[kat]} <b>{kat.upper()}</b> — <code>{esc(defang(domain))}</code>"]
+    lines = [f"{ICON[kat]} <b>{kat.upper()}</b> — <code>{esc(domain)}</code>"]
     if marka:
         lines.append(f"Podszywa się pod: {esc(marka)}")
     if site.get("title"):
@@ -544,7 +540,7 @@ def build_report(domain):
     remember(domain, kat, opis[:600], marka)
 
     risk_icon = {"wysokie": "🔴", "średnie": "🟠", "niskie": "🟢"}.get(ryzyko, "⚪")
-    L = [f"🔎 <b>Raport:</b> <code>{esc(defang(domain))}</code>",
+    L = [f"🔎 <b>Raport:</b> <code>{esc(domain)}</code>",
          f"{ICON[kat]} Kategoria: <b>{kat}</b>   {risk_icon} Ryzyko: <b>{esc(ryzyko)}</b>"]
     if marka:
         L.append(f"🎭 Podszywa się pod: <b>{esc(marka)}</b>")
@@ -557,7 +553,7 @@ def build_report(domain):
         L.append("📡 Strona: nie odpowiada")
     else:
         L.append(f"📡 HTTP {site.get('status')}"
-                 + (f" → <code>{esc(defang(site['final_url'][:100]))}</code>" if site.get("redirects") else ""))
+                 + (f" → <code>{esc(site['final_url'][:100])}</code>" if site.get("redirects") else ""))
         if site.get("title"):
             L.append(f"📝 Tytuł: {esc(site['title'][:150])}")
         flags = [n for n, v in (("formularz", site.get("forms")), ("pole hasła", site.get("password_field")),
@@ -570,12 +566,12 @@ def build_report(domain):
 
 
 def cmd_report(domain):
-    msg = send(f"⏳ Analizuję <code>{esc(defang(domain))}</code>…", silent=True)
+    msg = send(f"⏳ Analizuję <code>{esc(domain)}</code>…", silent=True)
     try:
         text = build_report(domain)
     except Exception as e:
         log.exception("Raport %s: %s", domain, e)
-        text = f"❌ Nie udało się przygotować raportu dla <code>{esc(defang(domain))}</code>: {esc(str(e)[:200])}"
+        text = f"❌ Nie udało się przygotować raportu dla <code>{esc(domain)}</code>: {esc(str(e)[:200])}"
     kb = [report_btn(domain, "🔄 Odśwież raport")]
     if msg and edit(msg["message_id"], text, kb):
         return
