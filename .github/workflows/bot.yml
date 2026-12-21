@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   run:
@@ -74,3 +75,10 @@ jobs:
             git commit --allow-empty -m "keepalive"
             git push
           fi
+
+      # Łańcuch: uruchom kolejny przebieg (harmonogram GitHuba bywa opóźniony o godziny)
+      - name: Uruchom następny przebieg
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bot.yml --ref main -R ${{ github.repository }}
